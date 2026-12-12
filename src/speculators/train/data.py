@@ -108,10 +108,16 @@ class SpeculatorsDataset(Dataset):
         hidden_states_dtype=torch.bfloat16,
         num_target_layers: int = 3,
         preprocess: Callable[[BatchType], BatchType] | None = None,
+        capture_layer_ids: list[int] | None = None,
+        target_layer_ids: list[int] | None = None,
+        final_layer_id: int | None = None,
     ):
         self.max_len = max_len
         self.hidden_size = hidden_size
         self.num_target_layers = num_target_layers
+        self.capture_layer_ids = capture_layer_ids
+        self.target_layer_ids = target_layer_ids
+        self.final_layer_id = final_layer_id
         self.preprocess = preprocess
         self.hidden_states_dtype = hidden_states_dtype
         self.records = records
@@ -153,33 +159,46 @@ class SpeculatorsDataset(Dataset):
                 reason=f"Extracted token ids do not match sample {index}"
             )
 
-        # The payload carries one entry per captured layer, ordered by layer id,
-        # and its trailing entry is the verifier's final hidden state -- the input
-        # of `verifier_lm_head`, i.e. the distilling target.
-        #
-        # The capture list normally ends one layer past the draft's target layers
-        # (launch_vllm.py appends the final layer unless it is already listed), so
-        # the payload is one entry wider than `fc` and the trailing entry is
-        # split off. When the capture list already ends at the verifier's final
-        # layer, the launcher appends nothing and the payload is exactly as wide
-        # as `fc`: every entry feeds `fc` and the trailing one doubles as the
-        # verifier's final hidden state. Any other width keeps the original
-        # behaviour of dropping the trailing entry, so no configuration that ran
-        # before this change can start failing.
-        num_payload_layers = loaded_hs["hidden_states"].shape[1]
-        if num_payload_layers == self.num_target_layers:
-            hs_features = loaded_hs["hidden_states"]
+        states = loaded_hs["hidden_states"]
+        seq_len = record.input_ids.shape[0]
+        expected = self.capture_layer_ids
+        if expected is not None:
+            target_layer_ids = self.target_layer_ids
+            final_layer_id = self.final_layer_id
+            if states.shape != (seq_len, len(expected), self.hidden_size):
+                raise ValueError(
+                    f"Sample {record.storage_index}: expected capture layers "
+                    f"{expected} including the final verifier layer, "
+                    f"got shape {tuple(states.shape)}. "
+                    "Regenerate hidden states with --include-last-layer."
+                )
+            if (
+                target_layer_ids is None
+                or len(target_layer_ids) != self.num_target_layers
+                or final_layer_id is None
+                or final_layer_id not in expected
+                or any(layer_id not in expected for layer_id in target_layer_ids)
+            ):
+                raise ValueError("Invalid EAGLE-4 hidden-state layer configuration")
+            if "layer_ids" in loaded_hs and loaded_hs["layer_ids"].tolist() != expected:
+                raise ValueError(
+                    f"Sample {record.storage_index}: expected layer IDs {expected}, "
+                    f"got {loaded_hs['layer_ids'].tolist()}"
+                )
+            # Preserve draft input order and select the teacher state by ID;
+            # the verifier's final layer may occur anywhere in the capture list.
+            hs_features = states[:, [expected.index(i) for i in target_layer_ids]]
+            verifier_last_hidden_states = states[:, expected.index(final_layer_id)]
         else:
-            hs_features = loaded_hs["hidden_states"][:, :-1]
-
-        seq_len = loaded_hs["token_ids"].shape[0]
+            hs_features = (
+                states if states.shape[1] == self.num_target_layers else states[:, :-1]
+            )
+            verifier_last_hidden_states = states[:, -1]
 
         sample = {
             "hidden_states": hs_features.flatten(1),  # [seq_len, n_feat * h]
             "input_ids": loaded_hs["token_ids"],  # [seq_len]
-            "verifier_last_hidden_states": loaded_hs["hidden_states"][
-                :, -1
-            ],  # [seq_len, hidden_size]
+            "verifier_last_hidden_states": verifier_last_hidden_states,
             "loss_mask": record.loss_mask,  # [seq_len]
             "lengths": torch.tensor([seq_len], dtype=torch.long),
             "position_ids": torch.arange(seq_len, dtype=torch.long),

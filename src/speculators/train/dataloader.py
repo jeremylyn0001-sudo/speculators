@@ -119,6 +119,9 @@ def create_train_val_loaders(
     max_consecutive_generation_failures: int,
     hidden_size: int,
     num_target_layers: int,
+    capture_layer_ids: list[int] | None = None,
+    target_layer_ids: list[int] | None = None,
+    final_layer_id: int | None = None,
     num_workers: int,
     prefetch_factor: int,
     preprocess: Callable[[BatchType], BatchType] | None,
@@ -183,6 +186,9 @@ def create_train_val_loaders(
         hidden_size=hidden_size,
         hidden_states_dtype=hidden_states_dtype,
         num_target_layers=num_target_layers,
+        capture_layer_ids=capture_layer_ids,
+        target_layer_ids=target_layer_ids,
+        final_layer_id=final_layer_id,
         preprocess=preprocess,
     )
     val_dataset = SpeculatorsDataset(
@@ -192,6 +198,9 @@ def create_train_val_loaders(
         hidden_size=hidden_size,
         hidden_states_dtype=hidden_states_dtype,
         num_target_layers=num_target_layers,
+        capture_layer_ids=capture_layer_ids,
+        target_layer_ids=target_layer_ids,
+        final_layer_id=final_layer_id,
         preprocess=preprocess,
     )
 

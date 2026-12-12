@@ -21,10 +21,12 @@ from hs_connectors import HiddenStatesBackend
 from speculators.model import SpeculatorModel
 from speculators.models.eagle3.data import shift_batch
 from speculators.models.eagle3.rotary_partial import install_partial_neox_rotary
+from speculators.models.eagle4 import Eagle4DraftModel
 from speculators.models.mtp.data import shift_batch_mtp
 from speculators.models.utils import (
     get_verifier_config,
     resolve_draft_intermediate_size,
+    verifier_capture_depth,
 )
 from speculators.train.config import TrainConfig
 from speculators.train.dataloader import create_train_val_loaders
@@ -568,6 +570,7 @@ def build_draft_model(
             t2d=t2d,
             d2t=d2t,
             verifier=args.verifier_name_or_path,
+            trust_remote_code=args.trust_remote_code,
         )
 
     if args.speculator_type == "mtp":
@@ -702,6 +705,21 @@ def main(cfg: TrainConfig):  # noqa: C901
     if args.speculator_type == "mtp":
         args.num_speculative_steps = draft_model.config.num_speculative_steps
 
+    capture_layer_ids = None
+    target_layer_ids = None
+    final_layer_id = None
+    if isinstance(draft_model, Eagle4DraftModel):
+        # A selected final layer doubles as an FC input and the teacher target.
+        final_layer_id = verifier_capture_depth(
+            draft_model.config.speculators_config.verifier.name_or_path
+            or args.verifier_name_or_path,
+            args.trust_remote_code,
+        )
+        target_layer_ids = list(draft_model.target_layer_ids)
+        capture_layer_ids = list(target_layer_ids)
+        if final_layer_id not in capture_layer_ids:
+            capture_layer_ids.append(final_layer_id)
+
     # Dry-run: persist an initialized checkpoint and exit before training so the
     # config/weights can be validated (e.g. in vLLM). The saved checkpoint can be
     # fed straight back via --from-pretrained to start training.
@@ -728,6 +746,7 @@ def main(cfg: TrainConfig):  # noqa: C901
     # Setup dataloaders
     preprocess_fns = {
         "eagle3": shift_batch,
+        "eagle4": shift_batch,
         "peagle": shift_batch,
         "mtp": shift_batch_mtp,
     }
@@ -757,6 +776,9 @@ def main(cfg: TrainConfig):  # noqa: C901
         max_consecutive_generation_failures=args.max_consecutive_generation_failures,
         hidden_size=hidden_size,
         num_target_layers=num_target_layers,
+        capture_layer_ids=capture_layer_ids,
+        target_layer_ids=target_layer_ids,
+        final_layer_id=final_layer_id,
         num_workers=args.num_workers,
         prefetch_factor=args.prefetch_factor,
         max_transfer_workers=args.max_transfer_workers,
