@@ -1,0 +1,16 @@
+Code tested: 29b3ddedb595336b3e12c7d21f16e4388c0495cd. Current PR commit ae85943 contains the same production code; the commits after 29b3dde only amend EAGLE-4 default-parameter documentation.
+
+GPU: NVIDIA RTX PRO 6000 Blackwell Workstation Edition, 96 GiB, driver 595.104.02.
+Software: Python 3.12.3, PyTorch 2.12.1+cu130, CUDA 13.0, Transformers 5.25.0.
+Verifier: Qwen/Qwen3-8B revision b968826d9c46dd6066d109eabc6255188de91218.
+
+Compatibility results:
+- `tests/integration/models/test_model_forward.py`: 95 passed, 57 warnings, 249.46 s. Covers the existing DFlash, Eagle-3 and MTP model-forward integration cases.
+- EAGLE-4 focused, training-schema and shared `shift_batch` tests: 46 passed on CPU and 46 passed on CUDA. Separate run logs remain with the original smoke-test artifacts.
+- Real Qwen3-8B default-backend training: one GPU, BF16, three TTT steps and two optimizer updates. No attention/loss override; `TORCH_COMPILE_DISABLE` was unset. Resolved defaults were `simple_flex_attention` and fused loss.
+- Validation loss: 4.710213. Checkpoint reload passed, including exact saved/reloaded FC weight equality and EAGLE-4 default checks.
+- Exit code: 0.
+
+The earlier two-GPU DDP/FSDP2 runs on the same code each completed two optimizer updates, validation and checkpoint reload (losses 4.683902 and 4.656246). Original per-mode provenance remains in `evidence/ddp` and `evidence/fsdp`.
+
+No verifier weights, checkpoints, host-specific paths or credentials are included.
