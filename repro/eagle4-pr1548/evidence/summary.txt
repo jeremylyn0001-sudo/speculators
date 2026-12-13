@@ -1,0 +1,35 @@
+Python 3.12.3, PyTorch 2.12.1+cu130, Transformers 5.25.0, CUDA 13.0
+2 x NVIDIA GeForce RTX 5090, driver 580.76.05
+Qwen/Qwen3-8B revision: b968826d9c46dd6066d109eabc6255188de91218
+Captured 12 samples of 64 tokens; layers=(2, 18, 33)
+
+DDP
+[04:08:22] INFO     Started distributed with local_rank=1,    distributed.py:163
+dp_size=2, sp_size=1
+[04:08:22] INFO     Started distributed with local_rank=0,    distributed.py:163
+dp_size=2, sp_size=1
+train/error_records=0.00e+00,
+train/loss_2=12.300, train/loss=11.870,
+train/error_records=0.00e+00,
+train/loss_2=6.602, train/loss=7.263,
+[04:08:41] INFO     Destroyed distributed process group       distributed.py:180
+[04:08:41] INFO     Destroyed distributed process group       distributed.py:180
+Reload OK; optimizer steps=2; validation loss=4.683902
+
+FSDP
+[04:08:55] INFO     Started distributed with local_rank=1,    distributed.py:163
+dp_size=2, sp_size=1
+[04:08:55] INFO     Started distributed with local_rank=0,    distributed.py:163
+dp_size=2, sp_size=1
+train/error_records=0.00e+00,
+train/loss_2=12.301, train/loss=11.871,
+train/error_records=0.00e+00,
+train/loss_2=6.585, train/loss=7.267,
+[04:09:19] INFO     Destroyed distributed process group       distributed.py:180
+[04:09:19] INFO     Destroyed distributed process group       distributed.py:180
+Reload OK; optimizer steps=2; validation loss=4.656246
+
+2-GPU Stage 1 DDP and FSDP: PASS
+exit_code=0
+GPU unit tests: 47 passed, 20 warnings in 63.74s (0:01:03)
+pytest exit_code=0

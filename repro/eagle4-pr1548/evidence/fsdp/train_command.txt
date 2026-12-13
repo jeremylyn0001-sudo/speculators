@@ -1,0 +1,9 @@
+# Timestamp: 2026-12-12T20:08:55.302019+00:00
+# Git SHA: 46698f9f17af2af8e29c16c77c403c2d7b9c2ae9
+# World size: 2
+# speculators: 0.9.0a0
+# vllm: not installed
+# transformers: 5.25.0
+# torch: 2.12.1+cu130
+# compressed-tensors: not installed
+${REPO}/src/speculators/train/__main__.py --speculator-type eagle4 --verifier-name-or-path ${MODEL} --target-layer-ids 2 18 33 --data-path ${RUN}/data --hidden-states-path ${RUN}/hs --on-missing raise --total-seq-len 128 --ttt-steps 3 --num-workers 0 --train-data-ratio 0.75 --draft-attn-impl eager --loss-implementation eager --hidden-states-dtype bfloat16 --epochs 1 --max-steps 2 --scheduler-type none --log-freq 1 --fsdp-shard --save-path ${RUN}/fsdp

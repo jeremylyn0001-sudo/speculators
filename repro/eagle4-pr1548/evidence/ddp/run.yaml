@@ -1,0 +1,30 @@
+train:
+  speculator_type: eagle4
+  verifier:
+    verifier_name_or_path: ${MODEL}
+  draft:
+    target_layer_ids:
+    - 2
+    - 18
+    - 33
+    draft_attn_impl: eager
+  data:
+    data_path: ${RUN}/data
+    total_seq_len: 128
+    train_data_ratio: 0.75
+    hidden_states_dtype: bfloat16
+    num_workers: 0
+  generation:
+    on_missing: raise
+  loss:
+    loss_implementation: eager
+    ttt_steps: 3
+  scheduler:
+    scheduler_type: none
+  trainer:
+    epochs: 1
+    log_freq: 1
+    save_path: ${RUN}/ddp
+    max_steps: 2
+  backend:
+    hidden_states_path: ${RUN}/hs
