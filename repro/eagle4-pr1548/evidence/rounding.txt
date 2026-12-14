@@ -1,0 +1,10 @@
+0 val_metrics.json equal True diff {}
+0 training_state.json equal True diff {}
+0 total 17 max_abs_diff_by_changed_weight {}
+0 optimizers:
+compared 0
+1 val_metrics.json equal True diff {}
+1 training_state.json equal True diff {}
+1 total 17 max_abs_diff_by_changed_weight {}
+1 optimizers:
+compared 1
