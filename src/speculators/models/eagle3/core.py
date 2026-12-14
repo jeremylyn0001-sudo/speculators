@@ -252,7 +252,8 @@ class Eagle3DraftModel(DraftVocabMixin, SpeculatorModel):
 
         past_key_values = DynamicCache()
 
-        doc_ids_1d = document_ids.squeeze(0).to(device)
+        document_ids = document_ids.to(device)
+        doc_ids_1d = document_ids.squeeze(0)
 
         full_attn_mask = (
             self._build_attn_mask(doc_ids_1d, total_seq_len, device)

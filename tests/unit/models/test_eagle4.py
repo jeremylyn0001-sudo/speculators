@@ -490,7 +490,8 @@ def test_packed_ttt_matches_separate_documents(model_cls):
     model = _make_model(seed=4, model_cls=model_cls).eval()
     docs = [_make_batch(seq_len=5, seed=41), _make_batch(seq_len=4, seed=42)]
     packed = {k: torch.cat([doc[k] for doc in docs], dim=1) for k in docs[0]}
-    packed["document_ids"][:, 5:] = 1
+    # Both attention and TTT boundary masks must accept CPU document IDs.
+    packed["document_ids"] = torch.tensor([[0] * 5 + [1] * 4])
     packed["position_ids"] = torch.tensor([[1, 2, 3, 4, 5, 1, 2, 3, 4]], device=_DEVICE)
     logits = _capture_first_step_logits(
         model, packed, position_ids=packed["position_ids"]
