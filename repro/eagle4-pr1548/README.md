@@ -6,6 +6,34 @@
 
 The tested source tree is identical to `cc35595`; only the commit messages changed.
 
+## Why test EAGLE-3 for an EAGLE-4 change?
+
+EAGLE-4 reuses the EAGLE-3 training loop. This PR changes how that loop aligns teacher targets, masks document boundaries across TTT steps and reports metrics. We therefore tested **backward compatibility with existing EAGLE-3 training**, not just the new EAGLE-4 path. This is not a claim that the two checkpoint formats are interchangeable.
+
+The quickest check runs the same two-document example through `Eagle3DraftModel` and `Eagle4DraftModel` separately. For each model it compares packed vs. independent first-step logits, summed loss and every reported metric. The expected supervised counts are 9, 7 and 5 across three TTT steps. Packed document IDs stay on CPU while the model runs on CUDA.
+
+## Reviewer quick start
+
+Use Linux with Bash, a CUDA-enabled project test environment and Python 3.12. The first two modes require one GPU but **no Qwen download**. The script imports this checkout's `src` and rejects CPU fallback.
+
+```bash
+git clone --depth 1 --branch repro/eagle4-pr1548-f3d43a0 https://github.com/jeremylyn0001-sudo/speculators.git speculators-review
+cd speculators-review
+bash repro/eagle4-pr1548/review.sh compat      # 2 cases, included in the 67 below
+bash repro/eagle4-pr1548/review.sh regression  # 30 unit + 37 integration cases
+```
+
+Optional two-GPU checks: use a local Qwen3-8B snapshot at the revision below, including its Hugging Face `.cache/huggingface/download` metadata. Set `TMPDIR` to a writable directory with at least 10 GiB free per run. Each invocation creates a fresh directory, captures 12 prompts, trains one epoch, restarts to finish epoch two, and checks the saved states and reloaded weights. Logs and checkpoints stay in the printed directory. Pick one mode or run each separately.
+
+```bash
+export MODEL=/absolute/path/to/Qwen3-8B
+bash repro/eagle4-pr1548/review.sh ddp
+bash repro/eagle4-pr1548/review.sh fsdp
+bash repro/eagle4-pr1548/review.sh eager
+```
+
+The 512-token and rounding controls below are additional experiments, not part of these commands.
+
 ## CUDA regression tests
 
 | Selection | Result | What it checks |
@@ -14,13 +42,6 @@ The tested source tree is identical to `cc35595`; only the commit messages chang
 | EAGLE-3 forward and normalization integration tests | 37 passed, 58 deselected | Forward/backward, reduced vocabulary, attention backends, TTT depths and normalization variants |
 
 Before the fix, both EAGLE-3 and EAGLE-4 failed the packed-document case when document IDs stayed on CPU. The shared forward now moves IDs once for both attention and TTT boundary masks.
-
-Run from the source checkout with CUDA and the project test dependencies installed:
-
-```bash
-python -m pytest -o addopts= -q tests/unit/models/test_eagle4.py tests/unit/models/test_eagle3_metrics.py
-python -m pytest -o addopts= -q tests/integration/models/test_model_forward.py -k 'eagle3 or TestNormOutputParams'
-```
 
 ## Offline Qwen3-8B runs
 
