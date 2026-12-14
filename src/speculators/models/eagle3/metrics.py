@@ -110,6 +110,8 @@ def compute_metrics(
 
 
 def step_metrics(out, pred_ids, target_ids, s_loss_mask, s_prev_correct, ttt_step):
+    # Keep sums and counts separate: chunks can have different numbers of
+    # supervised tokens, so averaging per-chunk means would bias the result.
     full_correct, full_total, cond_correct, cond_total = compute_accuracy_single_step(
         pred_ids, target_ids, s_loss_mask, s_prev_correct
     )

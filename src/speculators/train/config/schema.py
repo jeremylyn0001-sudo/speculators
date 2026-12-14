@@ -802,6 +802,8 @@ class TrainConfig(BaseSettings):
     mtp: MTPArgs = Field(default_factory=MTPArgs)
 
     def _resolve_draft_defaults(self) -> None:
+        # Resolve only unset fields here so algorithm defaults never override
+        # explicit choices such as --no-fc-norm for EAGLE-4.
         is_eagle3 = self.speculator_type == "eagle3"
         is_eagle4 = self.speculator_type == "eagle4"
         is_eagle = is_eagle3 or is_eagle4

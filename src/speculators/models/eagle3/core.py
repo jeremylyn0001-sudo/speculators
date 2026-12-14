@@ -189,6 +189,8 @@ class Eagle3DraftModel(DraftVocabMixin, SpeculatorModel):
 
         self.embed_tokens.weight.requires_grad_(self.config.embed_requires_grad)
 
+    # The TTT loop passes this cache directly to _score_step. EAGLE-3 caches
+    # logits and IDs; EAGLE-4 keeps hidden states to avoid a full [T, V] tensor.
     def _prepare_teacher(self, hidden):
         targets = self.verifier_lm_head(self.verifier_norm(hidden))
         return targets, targets.argmax(dim=-1)

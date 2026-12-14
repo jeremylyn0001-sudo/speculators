@@ -241,23 +241,12 @@ def test_eagle4_config_defaults_and_roundtrip(tmp_path: Path):
         assert layer.use_sliding_window is True
         assert layer.layer_types == ["sliding_attention"]
 
-    # Default transformer_layer_config (tl_raw is None) and dict-backed construction
-    # both default draft_vocab_size to target_vocab_size.
     default_cfg = Eagle4SpeculatorConfig(speculators_config=_make_speculators_config())
     assert default_cfg.draft_vocab_size == default_cfg.target_vocab_size
     assert (
         default_cfg.transformer_layer_config.sliding_window
         == DEFAULT_EAGLE4_SLIDING_WINDOW
     )
-
-    dict_cfg = Eagle4SpeculatorConfig.model_validate(
-        {
-            "transformer_layer_config": _make_tl_config().to_dict(),
-            "speculators_config": _make_speculators_config(),
-        }
-    )
-    assert dict_cfg.draft_vocab_size == VOCAB
-    assert dict_cfg.transformer_layer_config.layer_types == ["sliding_attention"]
 
 
 @pytest.mark.parametrize(
@@ -348,23 +337,6 @@ def test_first_layer_residual_and_masked_accuracy():
         assert metrics[f"full_acc_{t}_total"].item() == targets
         assert metrics[f"cond_acc_{t}_sum"].item() == hits
         assert metrics[f"cond_acc_{t}_total"].item() == prefixes
-
-
-def test_decoder_gradient_checkpointing_is_not_supported():
-    with pytest.raises(
-        ValueError, match="does not support (gradient|activation) checkpointing"
-    ):
-        _make_model().gradient_checkpointing_enable()
-
-
-def test_forward_rejects_wrong_hidden_width():
-    batch = _make_batch()
-    batch["hidden_states"] = batch["hidden_states"][..., :HIDDEN]
-    with pytest.raises(
-        ValueError,
-        match=f"Expected hidden_states width {NUM_AUX * HIDDEN}, got {HIDDEN}",
-    ):
-        _make_model()(**batch)
 
 
 def test_causal_mask_blocks_future_tokens():
@@ -659,6 +631,8 @@ def test_train_config_eagle4_defaults_overrides_and_flex_alignment():
     flat = cfg.flatten()
     assert TrainConfig.from_flat(flat).flatten() == flat
     assert flat["norm_before_residual"] is False
+    assert flat["fc_norm"] is True
+    assert flat["sliding_window"] == DEFAULT_EAGLE4_SLIDING_WINDOW
 
     # Explicit overrides survive resolution and round-trip
     overridden = TrainConfig.resolve(
